@@ -1,0 +1,65 @@
+@page "/login"
+@layout EmptyLayout
+@using Microsoft.AspNetCore.Identity
+@using System.ComponentModel.DataAnnotations
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<MudThemeProvider />
+
+<div style="display:flex; justify-content:center; align-items:center; min-height:100vh; background:#F8F6F1;">
+    <MudCard Style="width:400px;" Elevation="4">
+        <MudCardHeader>
+            <MudText Typo="Typo.h4" Align="Align.Center" Style="width:100%; color:#1B2A4A;">
+                Holding 3 Celulas
+            </MudText>
+        </MudCardHeader>
+        <MudCardContent>
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
+            }
+
+            <MudTextField @bind-Value="_email" Label="E-mail" Variant="Variant.Outlined"
+                          InputType="InputType.Email" Class="mb-3" />
+            <MudTextField @bind-Value="_password" Label="Senha" Variant="Variant.Outlined"
+                          InputType="InputType.Password" Class="mb-3" />
+        </MudCardContent>
+        <MudCardActions Style="flex-direction:column; padding:16px;">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                       OnClick="HandleLogin" Disabled="_loading">
+                @if (_loading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" /> }
+                else { <span>Entrar</span> }
+            </MudButton>
+            <MudLink Href="/registro" Class="mt-3" Typo="Typo.body2">
+                Ainda nao tem conta? Cadastre-se
+            </MudLink>
+        </MudCardActions>
+    </MudCard>
+</div>
+
+@code {
+    private string _email = "";
+    private string _password = "";
+    private string? _errorMessage;
+    private bool _loading;
+
+    private async Task HandleLogin()
+    {
+        _loading = true;
+        _errorMessage = null;
+
+        var result = await SignInManager.PasswordSignInAsync(_email, _password, isPersistent: true, lockoutOnFailure: false);
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            _errorMessage = "E-mail ou senha incorretos.";
+        }
+
+        _loading = false;
+    }
+}

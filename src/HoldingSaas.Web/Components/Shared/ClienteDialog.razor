@@ -1,0 +1,45 @@
+@using Microsoft.AspNetCore.Components
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="Cliente.Nome" Label="Nome do Cliente"
+                      Variant="Variant.Outlined" Required="true" Class="mb-3" />
+        <MudDatePicker @bind-Date="_dataInicio" Label="Data de Inicio"
+                       Variant="Variant.Outlined" DateFormat="dd/MM/yyyy" Class="mb-3" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancelar</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Submit"
+                   Disabled="@(string.IsNullOrWhiteSpace(Cliente.Nome))">
+            @(IsNew ? "Criar" : "Salvar")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public Cliente Cliente { get; set; } = new();
+
+    [Parameter]
+    public bool IsNew { get; set; }
+
+    private DateTime? _dataInicio;
+
+    protected override void OnInitialized()
+    {
+        _dataInicio = Cliente.DataInicio?.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Submit()
+    {
+        if (_dataInicio.HasValue)
+            Cliente.DataInicio = DateOnly.FromDateTime(_dataInicio.Value);
+
+        MudDialog.Close(DialogResult.Ok(Cliente));
+    }
+}

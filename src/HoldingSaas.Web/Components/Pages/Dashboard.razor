@@ -1,0 +1,81 @@
+@page "/dashboard/{ClienteId:guid}"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@attribute [Authorize]
+@inject HoldingSaas.Infrastructure.Data.AppDbContext Db
+
+<MudText Typo="Typo.h4" Class="mb-2" Style="color:#1B2A4A;">Dashboard</MudText>
+
+@if (_cliente is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudText Typo="Typo.h5" Class="mb-4">@_cliente.Nome</MudText>
+
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.caption">Pessoas</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Primary">@_cliente.Pessoas.Count</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.caption">Celulas</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Secondary">@_cliente.Celulas.Count</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.caption">Bens</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Info">@_cliente.Bens.Count</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.caption">Fases Concluidas</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Success">
+                    @_cliente.Atos.Count(a => a.Concluido) / @_cliente.Atos.Count
+                </MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudDivider Class="my-6" />
+
+    <MudText Typo="Typo.h6" Class="mb-3">Acoes Rapidas</MudText>
+
+    <MudStack Row="true" Spacing="3">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                   Href="@($"/cadastro/pessoas?clienteId={ClienteId}")">
+            Gerenciar Pessoas
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Secondary"
+                   Href="@($"/cadastro/celulas?clienteId={ClienteId}")">
+            Gerenciar Celulas
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Info"
+                   Href="@($"/cadastro/bens?clienteId={ClienteId}")">
+            Gerenciar Bens
+        </MudButton>
+    </MudStack>
+}
+
+@code {
+    [Parameter]
+    public Guid ClienteId { get; set; }
+
+    private Cliente? _cliente;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cliente = await Db.Clientes
+            .Include(c => c.Pessoas)
+            .Include(c => c.Celulas)
+            .Include(c => c.Bens)
+            .Include(c => c.Atos)
+            .FirstOrDefaultAsync(c => c.Id == ClienteId);
+    }
+}

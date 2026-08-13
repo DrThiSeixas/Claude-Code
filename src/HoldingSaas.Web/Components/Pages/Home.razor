@@ -1,0 +1,152 @@
+@page "/"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@attribute [Authorize]
+@inject HoldingSaas.Infrastructure.Data.AppDbContext Db
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4" Style="color:#1B2A4A;">Clientes</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="OpenCreateDialog" Class="mb-4">
+    Novo Cliente
+</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_clientes.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">
+        Nenhum cliente cadastrado. Clique em "Novo Cliente" para comecar.
+    </MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var cliente in _clientes)
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Elevation="2" Class="pa-0">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@cliente.Nome</MudText>
+                            <MudText Typo="Typo.caption" Style="color:#888;">
+                                @(cliente.DataInicio?.ToString("dd/MM/yyyy") ?? "Sem data de inicio")
+                            </MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert">
+                                <MudMenuItem OnClick="@(() => OpenEditDialog(cliente))"
+                                             Icon="@Icons.Material.Filled.Edit">
+                                    Editar
+                                </MudMenuItem>
+                                <MudMenuItem OnClick="@(() => ConfirmDelete(cliente))"
+                                             Icon="@Icons.Material.Filled.Delete"
+                                             IconColor="Color.Error">
+                                    Excluir
+                                </MudMenuItem>
+                            </MudMenu>
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudStack Row="true" Spacing="2">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info">
+                                @cliente.Pessoas.Count pessoa(s)
+                            </MudChip>
+                            <MudChip T="string" Size="Size.Small" Color="Color.Secondary">
+                                @cliente.Celulas.Count celula(s)
+                            </MudChip>
+                        </MudStack>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                   Href="@($"/dashboard/{cliente.Id}")">
+                            Abrir Dashboard
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<Cliente> _clientes = new();
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadClientes();
+    }
+
+    private async Task LoadClientes()
+    {
+        _loading = true;
+        _clientes = await Db.Clientes
+            .Include(c => c.Pessoas)
+            .Include(c => c.Celulas)
+            .OrderByDescending(c => c.CriadoEm)
+            .ToListAsync();
+        _loading = false;
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters<ClienteDialog>
+        {
+            { x => x.Cliente, new Cliente() },
+            { x => x.IsNew, true }
+        };
+
+        var dialog = await DialogService.ShowAsync<ClienteDialog>("Novo Cliente", parameters);
+        var result = await dialog.Result;
+
+        if (result is not null && !result.Canceled)
+        {
+            var cliente = (Cliente)result.Data!;
+            Db.Clientes.Add(cliente);
+            await Db.SaveChangesAsync();
+            Snackbar.Add("Cliente criado com sucesso!", Severity.Success);
+            await LoadClientes();
+        }
+    }
+
+    private async Task OpenEditDialog(Cliente cliente)
+    {
+        var parameters = new DialogParameters<ClienteDialog>
+        {
+            { x => x.Cliente, cliente },
+            { x => x.IsNew, false }
+        };
+
+        var dialog = await DialogService.ShowAsync<ClienteDialog>("Editar Cliente", parameters);
+        var result = await dialog.Result;
+
+        if (result is not null && !result.Canceled)
+        {
+            cliente.AtualizadoEm = DateTime.UtcNow;
+            await Db.SaveChangesAsync();
+            Snackbar.Add("Cliente atualizado!", Severity.Success);
+            await LoadClientes();
+        }
+    }
+
+    private async Task ConfirmDelete(Cliente cliente)
+    {
+        var confirm = await DialogService.ShowMessageBox(
+            "Confirmar Exclusao",
+            $"Deseja realmente excluir o cliente \"{cliente.Nome}\" e todos os seus dados?",
+            yesText: "Excluir", cancelText: "Cancelar");
+
+        if (confirm == true)
+        {
+            Db.Clientes.Remove(cliente);
+            await Db.SaveChangesAsync();
+            Snackbar.Add("Cliente excluido.", Severity.Warning);
+            await LoadClientes();
+        }
+    }
+}

@@ -1,0 +1,103 @@
+@page "/registro"
+@layout EmptyLayout
+@using Microsoft.AspNetCore.Identity
+@using System.Security.Claims
+@inject UserManager<AppUser> UserManager
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+@inject HoldingSaas.Infrastructure.Data.AppDbContext Db
+
+<MudThemeProvider />
+
+<div style="display:flex; justify-content:center; align-items:center; min-height:100vh; background:#F8F6F1;">
+    <MudCard Style="width:450px;" Elevation="4">
+        <MudCardHeader>
+            <MudText Typo="Typo.h5" Align="Align.Center" Style="width:100%; color:#1B2A4A;">
+                Criar Conta
+            </MudText>
+        </MudCardHeader>
+        <MudCardContent>
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4">@_errorMessage</MudAlert>
+            }
+
+            <MudTextField @bind-Value="_nome" Label="Seu Nome" Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField @bind-Value="_escritorio" Label="Nome do Escritorio" Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField @bind-Value="_email" Label="E-mail" Variant="Variant.Outlined"
+                          InputType="InputType.Email" Class="mb-3" />
+            <MudTextField @bind-Value="_password" Label="Senha (minimo 6 caracteres)" Variant="Variant.Outlined"
+                          InputType="InputType.Password" Class="mb-3" />
+        </MudCardContent>
+        <MudCardActions Style="flex-direction:column; padding:16px;">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                       OnClick="HandleRegister" Disabled="_loading">
+                @if (_loading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" /> }
+                else { <span>Cadastrar</span> }
+            </MudButton>
+            <MudLink Href="/login" Class="mt-3" Typo="Typo.body2">
+                Ja tem conta? Faca login
+            </MudLink>
+        </MudCardActions>
+    </MudCard>
+</div>
+
+@code {
+    private string _nome = "";
+    private string _escritorio = "";
+    private string _email = "";
+    private string _password = "";
+    private string? _errorMessage;
+    private bool _loading;
+
+    private async Task HandleRegister()
+    {
+        _loading = true;
+        _errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(_nome) || string.IsNullOrWhiteSpace(_escritorio)
+            || string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
+        {
+            _errorMessage = "Preencha todos os campos.";
+            _loading = false;
+            return;
+        }
+
+        var slug = _escritorio.ToLower().Replace(" ", "-");
+        slug = System.Text.RegularExpressions.Regex.Replace(slug, @"[^a-z0-9\-]", "");
+
+        var tenant = new HoldingSaas.Core.Entities.Tenant
+        {
+            Nome = _escritorio,
+            Slug = slug
+        };
+
+        Db.Tenants.Add(tenant);
+        await Db.SaveChangesAsync();
+
+        var user = new AppUser
+        {
+            UserName = _email,
+            Email = _email,
+            Nome = _nome,
+            TenantId = tenant.Id
+        };
+
+        var result = await UserManager.CreateAsync(user, _password);
+
+        if (result.Succeeded)
+        {
+            await UserManager.AddClaimAsync(user, new Claim("TenantId", tenant.Id.ToString()));
+            await SignInManager.SignInAsync(user, isPersistent: true);
+            Navigation.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            Db.Tenants.Remove(tenant);
+            await Db.SaveChangesAsync();
+            _errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+        }
+
+        _loading = false;
+    }
+}
